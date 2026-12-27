@@ -79,25 +79,27 @@ export const CartProvider = ({ children }) => {
     fetchCart();
   };
 
-  
-    const checkout = async()=>{
-      if(!user){
-        toast.add({
-          title:"Please Log in to continue"
-        })
-          router.push("/")
-          return
-      }
+  const checkout = async (shippingAddress) => {
+  if (!user) {
+    router.push("/register");
+    return;
+  }
 
-      if(cart.length === 0){
-        toast.add({
-          title:"Your cart is empty"   
-        })
-        return
-      }
+  if (cart.length === 0) {
+    toast.add({ title: "Your cart is empty" });
+    return;
+  }
+
+  if (!shippingAddress.trim()) {
+    toast.add({ title: "Please enter your address" });
+    return;
+  }
+
+  // هنكمل عملية إنشاء الطلب هنا
+
 
    const { data: order, error: orderError } = await supabase.from("orders")
-  .insert([{ user_id: user.id, total: cartTotal, status: "pending" ,shipping_address:"KLlk"  }])
+  .insert([{ user_id: user.id, total: cartTotal, status: "pending" ,shipping_address:shippingAddress  }])
   .select()
   .single()
 
@@ -131,10 +133,56 @@ if (orderError) {
   return order
   }
 
-  const buyNow = async (product, quantity = 1) => {
+//   const buyNow = async (product, quantity = 1) => {
+//   if (!user) {
+//     toast.add({ title: "Please log in to continue" });
+//     router.push("/register");
+//     return;
+//   }
+
+//   const total = product.price * quantity;
+
+//   const { data: order, error: orderError } = await supabase
+//     .from("orders")
+//     .insert([{ user_id: user.id, total, status: "pending" }])
+//     .select()
+//     .single();
+
+//   if (orderError) {
+//     console.error("Error creating order:", orderError.message);
+//     return;
+//   }
+
+//   const { error: itemError } = await supabase.from("orderItems").insert([
+//     {
+//       order_id: order.id,
+//       product_id: product.id,
+//       title: product.title,
+//       price: product.price,
+//       quantity: quantity,
+//       category: product.category,
+//       thumbnail: product.thumbnail,
+//     },
+//   ]);
+
+//   if (itemError) {
+//     console.error("Error creating order item:", itemError.message);
+//     return;
+//   }
+
+//   toast.add({ title: "Order placed successfully" });
+//   return order;
+// };
+
+const buyNow = async (product, quantity = 1, shippingAddress) => {
   if (!user) {
     toast.add({ title: "Please log in to continue" });
     router.push("/register");
+    return;
+  }
+
+  if (!shippingAddress?.trim()) {
+    toast.add({ title: "Please enter your shipping address" });
     return;
   }
 
@@ -142,7 +190,12 @@ if (orderError) {
 
   const { data: order, error: orderError } = await supabase
     .from("orders")
-    .insert([{ user_id: user.id, total, status: "pending" }])
+    .insert([{
+      user_id: user.id,
+      total,
+      status: "pending",
+      shipping_address: shippingAddress,
+    }])
     .select()
     .single();
 
@@ -151,17 +204,16 @@ if (orderError) {
     return;
   }
 
-  const { error: itemError } = await supabase.from("orderItems").insert([
-    {
+  const { error: itemError } = await supabase
+    .from("orderItems")
+    .insert([{
       order_id: order.id,
       product_id: product.id,
       title: product.title,
       price: product.price,
-      quantity: quantity,
+      quantity,
       category: product.category,
-      thumbnail: product.thumbnail,
-    },
-  ]);
+    }]);
 
   if (itemError) {
     console.error("Error creating order item:", itemError.message);

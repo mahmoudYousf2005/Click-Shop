@@ -1,18 +1,19 @@
 "use client";
+
 import { useState } from "react";
 import { Heart, ShoppingCart } from "lucide-react";
 import { useCart } from "../../cart/ContextCart";
 import { useWishlist } from "../../wishlist/WishlistContext";
-import { useRouter } from "next/navigation";
 import ConfirmModal from "../../components/ConfirmModal";
 
 const ProductActions = ({ product }) => {
   const { addToCart, buyNow } = useCart();
-  const router = useRouter();
   const { isInWishlist, toggleWishlist } = useWishlist();
+
   const [quantity, setQuantity] = useState(1);
   const [showConfirm, setShowConfirm] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [address, setAddress] = useState("");
 
   const isFavorite = isInWishlist(product.id);
   const outOfStock = product.stock <= 0;
@@ -24,13 +25,22 @@ const ProductActions = ({ product }) => {
   };
 
   const handleConfirmBuy = async () => {
+    if (!address.trim()) return;
+
     setProcessing(true);
-    const order = await buyNow(product, quantity);
-    setProcessing(false);
-    setShowConfirm(false);
-    // if (order) {
-    //   // router.push(`/order-confirmation/${order.id}`);
-    // }
+
+    try {
+      const order = await buyNow(product, quantity, address);
+
+      if (order) {
+        setShowConfirm(false);
+        setAddress("");
+      }
+    } catch (error) {
+      console.error("Buy Now error:", error);
+    } finally {
+      setProcessing(false);
+    }
   };
 
   return (
@@ -43,9 +53,13 @@ const ProductActions = ({ product }) => {
         >
           -
         </button>
+
         <span className="px-4 text-sm font-medium">{quantity}</span>
+
         <button
-          onClick={() => setQuantity((q) => Math.min(product.stock || 1, q + 1))}
+          onClick={() =>
+            setQuantity((q) => Math.min(product.stock || 1, q + 1))
+          }
           className="px-3 py-2 text-gray-600 hover:bg-gray-50"
           type="button"
         >
@@ -56,15 +70,14 @@ const ProductActions = ({ product }) => {
       <button
         onClick={handleAddToCart}
         disabled={outOfStock}
-        className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed
-         text-white py-2.5 rounded-md flex items-center justify-center gap-2 font-medium"
+        className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed text-white py-2.5 rounded-md flex items-center justify-center gap-2 font-medium"
       >
         <ShoppingCart className="w-4 h-4" />
-        {outOfStock ? " Out of Stock" : " Add to Cart"}
+        {outOfStock ? "Out of Stock" : "Add to Cart"}
       </button>
 
       <button
-        className="bg-amber-200 hover:bg-amber-600 flex-1 py-2.5 rounded-xl cursor-pointer"
+        className="bg-amber-200 hover:bg-amber-600 flex-1 py-2.5 rounded-xl cursor-pointer disabled:opacity-50"
         onClick={() => setShowConfirm(true)}
         disabled={outOfStock}
       >
@@ -93,6 +106,8 @@ const ProductActions = ({ product }) => {
         onConfirm={handleConfirmBuy}
         onCancel={() => setShowConfirm(false)}
         loading={processing}
+        address={address}
+        setAddress={setAddress}
       />
     </div>
   );
